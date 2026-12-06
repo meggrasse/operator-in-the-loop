@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+.mypy_cache/
+
+# Local config
+.env
+
+# EPANET
+*temp.bin
+*temp.inp
+*temp.rpt
+
+# Excel temporary files
+~$*.xls*
+
+# IDEs
+.idea/
+
+# macOS
+.DS_Store
+
+# wheels
+dependency-wheels
+
+# distutils artifacts
+*.egg-info/
+
+# temp files to speed up development
+temp_*.csv
+
+build/*
+
+sample-data/
