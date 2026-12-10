@@ -1,46 +1,49 @@
 # Operator-in-the-Loop
 
-This Python package directs operator control to achieve minimal average zone pressure (AZP) of domestic metered areas (DMAs). It generates flow modulation curves for operator control based on a network model and real-time flow/pressure sensor readings.
+Operator-in-the-Loop is a control optimization system for reducing leakage in water distribution networks. Technical components include a model calibration and simulation system, a variant of the control valve optimization problem (Wright et al., 2015) solved by IPOPT, and an interactive operator dashboard implemented using Dash.
 
-Its implementation is currently bespoke to the Bristol Water Field Lab (BWFL).
+It's designed to integrate operator insight in the control loop, including using operator-defined epistemic uncertainty as an optimization parameter. The dashboard also provides data visualizations to allow operators to make the most informed control decisions.
 
-## Requirements
+This software is based on research conducted to satisfy dissertation requirements for the Environmental Engineering MSc at Imperial College London. A short presentation on the research is available [here](https://www.linkedin.com/in/meggrasse/overlay/Position/2908353487/treasury/?profileId=ACoAABY2RfkBh8NtLYlYD8OYhGX3uWnP6WU1zx4). The full research paper can be made available on request.
 
-### Python
-- Python 3.13+
+## Running the app 🙅
 
-### InfraDB2
-- An `.infradb2.toml` file saved in the home directory with an `infradb2` identity name. Please see the [InfraDB2 quickstart guide](https://data102.infrasense.net/~asher/doctest/quickstart_python.html) for more information.
-- Access to the [InfraDB2 GitHub repo](https://github.com/infrasenselabs/infradb2_access).
-- Access to the Imperial network (via campus Wi-Fi or Unified Access via [ZScalar](https://www.imperial.ac.uk/admin-services/ict/self-service/connect-communicate/remote-access/unified-access/)).
+Unfortunately, the app can't be run locally. It requires data that can't be shared publicly, including a mathematical model of the Bristol Water Field Lab (including topology and loading conditions) as well as past measurements from the sensor network.
 
-### Dependency Installation
+## Operator Dashboard
 
-1. Point your browser at the [InfraDB2 release](https://github.com/infrasenselabs/infradb2_access/releases/download/alpha_v0.5.0/infradb2-0.3.0-py3-none-any.whl) to download the pre-built package. Move the downloaded `.whl` file to the `dependency-wheels/` directory in this repo.
-2. On Apple Silicon, run the following from the repository root:
+![Demo](docs/demo.gif)
 
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python3 -m pip install dependency-wheels/* --no-deps
-python3 -m pip install .
-PY_VERS=$(python3 -c "import sys; print(f'python{sys.version_info.major}.{sys.version_info.minor}')"); codesign -f -s - .venv/lib/$PY_VERS/site-packages/wntr/epanet/libepanet/darwin-arm/libepanet2.dylib
-```
+The interface is separated into 3 control modules:
 
-The `codesign` command can be ignored once [wntr/#498](https://github.com/USEPA/WNTR/pull/498) is included in a release.
+- **Residual Analysis:** A sensor control map reporting metadata and the quality of readings available for each sensor, which informs operator trust in measured values. This is displayed alongside residual heatmaps, which express the difference between simulated and measured values at each site fitted with a sensor. These plots allow the operator to determine their epistemic uncertainty, or their estimate of the difference between simulated values and real-world values.
+- **Control Decision:** Optimization results for the classic valve control problem and a buffered variant considering the inputted uncertainty are presented alongside the currently implemented profile. An average zone pressure (AZP: proxy for leakage) bar graph, pressure head distribution boxplot, and critical point plots allow the operator to weigh minimizing AZP with potential minimum pressure violations. Based on this analysis, the operator selects the profile to deploy.
+- **Final Verification:** Time-based and classic flow modulation curves allow the operator to ensure the profile is safe and has the expected shape before deploying to the valves.
 
-## Running the App
+## Architecture
 
-Run the following from the repository root (with the venv active and `.env` configured):
+`DataModel` serves as a singleton referencing:
 
-```
-python3 -m operator_in_the_loop_ui
-```
+1. **Immutable data sources:** hydraulic model, sensor readings, device attributes, DMA boundaries, etc.
+2. **Computed problem inputs:** calibrated boundary conditions and valve settings, loading conditions scaled via mass-balance, simulation results
+3. **Optimized decision variables:** Written to the object once solving is complete.
 
-Then open the URL printed in the terminal (default `http://127.0.0.1:8050`).
+Methods to compute data visualizations, update operator uncertainty, and run the optimization problem are available to the dashboard via the colloquially-named [api.py](src/operator_in_the_loop/api.py).
 
-This launches a Dash app composed of 3 modules:
+The front-end is written as a Dash app, using callbacks to update the DOM on operator input or when optimization results are ready.
 
-1. **Residual Analysis:** Analyze presented *Sensor Status Maps* and *Residual Heat-Maps* to input Head Uncertainty for each DMA.
-2. **Control Decision:** Analyze the *Pressure Boxplots* and *Critical Point Violations* to select the best profile for the network.
-3. **Final Verification:** *Time-based* and *Flow Modulation* plots for each pressure reducing valve (PRV), for final sanity checks. Downlaoding the presented modulation profile is not yet implemented.
+## Limitations
+
+- **Bristol Water Field Lab-specific:** Implementation is specific to BWFL model parameters as well as the network's specific conditions (e.g., DBVs on the same schedule as IVs, Stoke Lane PRV being out of service). The system also expects provided data sources to be shaped and labeled according to an arbitrary and undocumented schema.
+- **Infeasibility:** Sometimes, the optimization problem won't be feasible. Operators are only able to tweak inputted uncertainty in these cases, and don't have control over solver tolerances, model values (e.g., loss coefficients) or solver starting points.
+- **Only supports flow modulation profiles** rather than fixed-outlet profiles which may be a better fit for DMAs experiencing unique demand conditions (e.g., an industrial user that doesn't exercise a bimodal demand pattern).
+
+## Next Steps
+
+- **Download profiles:** Provide operators UI to download the selected flow modulation profile for upload to remote valves.
+- **Better integration with live data:** Add support for capturing past sensor measurements via InfraDB2 directly into the system (rather than requiring they're uploaded separately as a data source).
+- **Serve APIs and front-end separately:** Pave the way for reliability and horizontal scaling, multiple users, and ensuring the optimization solve and UI updates don't compete for resources in a single process.
+
+## References
+
+Wright, R., Abraham, E., Parpas, P. & Stoianov, I. (2015), ‘Control of water distribution networks with dynamic DMA topology using strictly feasible sequential convex programming’, Water Resources Research 51(12), 9925–9941. URL: [https://onlinelibrary.wiley.com/doi/abs/10.1002/2015WR017466](https://onlinelibrary.wiley.com/doi/abs/10.1002/2015WR017466)
