@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import datetime as dt
 import json
 import os
@@ -231,7 +231,7 @@ class DataModel:
     opt_params: OptimizationParameters
     decision_vars: DecisionVariableCollection
     azp: Dict[ProfileKind, float]
-    dma_uncertainties: Dict[str, float] = field(default_factory=dict)
+    dma_uncertainties: Dict[str, float]
 
     @classmethod
     def load_properties(cls):
@@ -261,11 +261,12 @@ class DataModel:
             epanet_link_id_lookup_table=data_sources.epanet_link_id_lookup_table,
         )
 
-        opt_params=OptimizationParameters.from_data_sources(
-                model=data_sources.model,
-                simulation_results=simulation_results,
-                valve_model_map=data_sources.valve_model_map,
-            )
+        opt_params = OptimizationParameters.from_data_sources(
+            model=data_sources.model,
+            simulation_results=simulation_results,
+            valve_model_map=data_sources.valve_model_map,
+            timestep_count=len(data_sources.timesteps),
+        )
 
         data_model = cls(
             data_sources=data_sources,
@@ -275,6 +276,7 @@ class DataModel:
             opt_params=opt_params,
             decision_vars=DecisionVariableCollection(),
             azp={},
+            dma_uncertainties={},
         )
         data_model.load_environment_opt_results()
         return data_model
@@ -329,14 +331,9 @@ class DataModel:
             self.azp[ProfileKind.BUFFERED] = float(azp_row["AZP_final"])
 
             self.dma_uncertainties = {
-                str(dma): value
+                str(dma): float(value)
                 for dma, value in pd.read_csv(uncertainty_path, index_col=0)["0"].items()
             }
-            self.opt_params.junction_uncertanties = (
-                self.data_sources.epanet_node_id_lookup_table["DMA ID"]
-                .map(self.dma_uncertainties)
-                .to_numpy()
-            )
 
         if (
             azp_initial_retuned is not None
@@ -358,7 +355,7 @@ class DataModel:
                     "Optimization unnecessary for profile_kind: %s", profile_kind
                 )
             case ProfileKind.RETUNED:
-                self.opt_params.junction_uncertanties = None
+                junction_uncertainties = None
             case ProfileKind.BUFFERED:
                 if not dma_uncertainties:
                     raise ValueError(
@@ -368,13 +365,16 @@ class DataModel:
                     str(dma_id): float(value)
                     for dma_id, value in dma_uncertainties.items()
                 }
-                self.opt_params.junction_uncertanties = (
+                junction_uncertainties = (
                     self.data_sources.epanet_node_id_lookup_table["DMA ID"]
                     .map(self.dma_uncertainties)
                     .to_numpy()
                 )
 
-        (decision_vars, azp_initial, azp_final) = optimize(parameters=self.opt_params)
+        (decision_vars, azp_initial, azp_final) = optimize(
+            parameters=self.opt_params,
+            junction_uncertainties=junction_uncertainties,
+        )
         setattr(self.decision_vars, profile_kind, decision_vars)
         self.azp[ProfileKind.IMPLEMENTED] = azp_initial
         self.azp[profile_kind] = azp_final
@@ -441,19 +441,8 @@ class DataModel:
             updated_pressure=updated_pressure,
             uncertain_pressure=uncertain_pressure,
             timesteps=self.data_sources.timesteps,
-            head_uncertainty=self._head_uncertainty_for_dma(dma_id),
+            head_uncertainty=self.dma_uncertainties[dma_id],
         )
-
-    def _head_uncertainty_for_dma(self, dma_id: str) -> float:
-        values = self.opt_params.junction_uncertanties
-        if values is None:
-            return 0.0
-        mask = (
-            self.data_sources.epanet_node_id_lookup_table["DMA ID"].to_numpy()
-            == dma_id
-        )
-        matched = values[mask]
-        return float(matched[0]) if len(matched) else 0.0
 
     def time_based_flow_modulation_plot(self, profile_kind: ProfileKind):
         flows, junction_heads = profile_kind.flow_modulation(

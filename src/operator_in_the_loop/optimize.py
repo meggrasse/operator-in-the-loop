@@ -22,7 +22,10 @@ import seaborn.objects as so
 from .optimization_types import IncidenceMatrices, DecisionVariables, OptimizationParameters
 
 
-def optimize(parameters: OptimizationParameters) -> (DecisionVariables, float):
+def optimize(
+    parameters: OptimizationParameters,
+    junction_uncertainties: NDArray[np.float_] | None = None,
+) -> (DecisionVariables, float):
     """Runs an optimization problem parameterized with the provided arguments
     to yield values for flow (q), junction heads (h), and headloss of pressure-
     reducing valves (eta) to minimize average zone pressure (AZP).
@@ -42,8 +45,8 @@ def optimize(parameters: OptimizationParameters) -> (DecisionVariables, float):
     def junction_head_decision_variable_bounds(_, i, t):
         elevation = parameters.junction_elevations[i]
         minimum_service_pressure = 0.0
-        if parameters.junction_uncertanties is not None:
-            minimum_service_pressure = parameters.junction_uncertanties[i]
+        if junction_uncertainties is not None:
+            minimum_service_pressure = junction_uncertainties[i]
         if parameters.scaled_demands.iloc[i, t] <= 0:
             # if there's no demand at the junction, we only need to maintain a
             # 5m pressure head to avoid degradation of water quality.

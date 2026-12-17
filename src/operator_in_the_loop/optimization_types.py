@@ -131,7 +131,6 @@ class OptimizationParameters:
     resistance_coefficients: NDArray[np.float_]
     timestep_count: int
     initial_estimates: DecisionVariables
-    junction_uncertanties: NDArray[np.float_] | None = None
 
     @classmethod
     def from_data_sources(
@@ -139,7 +138,7 @@ class OptimizationParameters:
         model: wntr.network.WaterNetworkModel,
         simulation_results: wntr.sim.results.SimulationResults,
         valve_model_map: ValveMap,
-        junction_uncertanties: NDArray[np.float_] | None = None,
+        timestep_count: int,
     ):
 
         def junction_weights_from_model(
@@ -235,18 +234,6 @@ class OptimizationParameters:
                 headloss_exponents[link_index] = n_exp
             return (resistance_coefficients, headloss_exponents)
 
-        # TODO: pass this in as a parmeter
-        timesteps = [
-            i
-            for i in range(
-                0,
-                int(model.options.time.duration)
-                + model.options.time.hydraulic_timestep,
-                model.options.time.hydraulic_timestep,
-            )
-        ]
-        timestep_count = len(timesteps)
-
         incidence_matrixes = IncidenceMatrices.from_model(model=model)
 
         # array indexed by PRV index. element is link index.
@@ -308,5 +295,4 @@ class OptimizationParameters:
             resistance_coefficients=resistance_coefficients,
             timestep_count=timestep_count,
             initial_estimates=initial_estimates,
-            junction_uncertanties=junction_uncertanties,
         )
