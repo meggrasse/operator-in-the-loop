@@ -107,11 +107,14 @@ button, input,
     flex-direction: column;
     min-height: 0;
 }
+/*
+ * Flex/grid items honor z-index without position: relative; omitting it keeps
+ * dcc.Tooltip's containing block aligned with Plotly's bbox offsetParent.
+ */
 .vstack > .subcard:has(.hover-content:not(:empty)),
 .hstack > .subcard:has(.hover-content:not(:empty)),
 .vstack > .subcard:has(.Select.is-open),
 .hstack > .subcard:has(.Select.is-open) {
-    position: relative;
     z-index: 1;
 }
 
@@ -187,6 +190,7 @@ button, input,
 }
 .dropdown {
     min-width: 192px;
+    font-size: var(--text-md);
 }
 .tooltip-title {
     font-size: var(--text-md);

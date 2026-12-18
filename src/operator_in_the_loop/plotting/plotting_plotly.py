@@ -431,9 +431,8 @@ def plot_pressure_boxplot_plotly(
                 & (pressure_dataframe["service"] == service)
             ]
             values = group["value"].astype(float)
-            sample_count = len(values)
             profile = profile_kind.upper()
-            customdata_point = {
+            meta = {
                 "profile": profile,
                 "kind": label,
                 "median": float(values.median()),
@@ -444,14 +443,14 @@ def plot_pressure_boxplot_plotly(
             }
             fig.add_trace(
                 go.Box(
-                    x=[profile] * sample_count,
+                    x0=profile,
                     y=values,
                     name=label,
                     legendgroup=label,
                     showlegend=i == 0,
                     offsetgroup=label,
                     marker_color=SERVICE_COLOR if service else NON_SERVICE_COLOR,
-                    customdata=[customdata_point] * sample_count,
+                    meta=meta,
                     hoverinfo="none",
                     hovertemplate=None,
                 )
@@ -468,6 +467,7 @@ def plot_pressure_boxplot_plotly(
         boxmode="group",
         legend=OVERLAY_LEGEND,
         xaxis={
+            "type": "category",
             "categoryorder": "array",
             "categoryarray": [kind.upper() for kind in ProfileKind.ORDER],
             **AXIS_STYLE,

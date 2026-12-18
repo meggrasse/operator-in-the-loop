@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dash import ClientsideFunction, clientside_callback, Input, Output
+from dash import ClientsideFunction, clientside_callback, Input, Output, State
 
 # Output order must match TooltipOutputModel.toDash() in tooltips.js.
 # TODO: tip id vs. plot id?
@@ -31,6 +31,7 @@ clientside_callback(
 clientside_callback(
     ClientsideFunction("operator_in_the_loop_tooltips", "boxplot"),
     *callback_args("pressure-boxplot", "pressure-boxplot-tooltip"),
+    State("pressure-boxplot", "figure"),
 )
 
 clientside_callback(

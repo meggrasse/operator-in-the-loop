@@ -34,12 +34,22 @@ def update_azp_bar(ready: bool):
 
 @callback(
     Output("pressure-boxplot", "figure"),
+    Input("control-dma-select", "value"),
+    Input("decision-vars-ready", "data"),
+)
+def update_pressure_boxplot(dma_id: str, ready: bool):
+    if not ready:
+        raise PreventUpdate
+    return DATA_MODEL.pressure_boxplot_plot(dma_id=dma_id)
+
+
+@callback(
     Output("cp-plot", "figure"),
     Output("critical-point-title", "children"),
     Input("control-dma-select", "value"),
     Input("decision-vars-ready", "data"),
 )
-def update_control_dma_detail(dma_id: str, ready: bool):
+def update_critical_point(dma_id: str, ready: bool):
     if not ready:
         raise PreventUpdate
 
@@ -56,7 +66,6 @@ def update_control_dma_detail(dma_id: str, ready: bool):
     ]["site_name"].unique()
     site_name = next(cp for cp in CRITICAL_POINTS if cp in filtered_site_names)
     return (
-        DATA_MODEL.pressure_boxplot_plot(dma_id=dma_id),
         DATA_MODEL.critical_point_plot(dma_id=dma_id),
         f"Critical Point: {site_name}",
     )

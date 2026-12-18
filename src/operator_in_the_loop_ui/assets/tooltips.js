@@ -40,7 +40,8 @@ class TooltipOutputModel {
         return new TooltipOutputModel({
             show: false,
             bbox: noUpdate,
-            children: noUpdate,
+            // Clear children so .hover-content becomes :empty and drops the subcard's z-index.
+            children: null,
         });
     }
 
@@ -158,22 +159,23 @@ window.dash_clientside.operator_in_the_loop_tooltips = {
         return heatmapTooltip(hoverData, "L/s");
     },
 
-    boxplot: function(hoverData) {
+    boxplot: function(hoverData, figure) {
         const inputs = TooltipInputModel.fromHoverData(hoverData);
-        if (!inputs || !inputs.customdata) {
+        const meta = inputs && figure?.data?.[inputs.pt.curveNumber]?.meta;
+        if (!inputs || !meta) {
             return TooltipOutputModel.dismiss().toDash();
         }
         const unit = "m";
         return tableTooltip({
             bbox: inputs.bbox,
             data: {
-                "Profile": inputs.customdata.profile,
-                "Type": inputs.customdata.kind,
-                "Median": formatQuantity(inputs.customdata.median, unit),
-                "Q1": formatQuantity(inputs.customdata.q1, unit),
-                "Q3": formatQuantity(inputs.customdata.q3, unit),
-                "Min": formatQuantity(inputs.customdata.min, unit),
-                "Max": formatQuantity(inputs.customdata.max, unit),
+                "Profile": meta.profile,
+                "Type": meta.kind,
+                "Median": formatQuantity(meta.median, unit),
+                "Q1": formatQuantity(meta.q1, unit),
+                "Q3": formatQuantity(meta.q3, unit),
+                "Min": formatQuantity(meta.min, unit),
+                "Max": formatQuantity(meta.max, unit),
             },
         });
     },
@@ -226,3 +228,30 @@ window.dash_clientside.operator_in_the_loop_tooltips = {
         });
     },
 };
+
+// Working around a Plotly scattermap quirk, where `plotly_unhover` doesn't
+// seem to be invoked on a mouseout event.
+function unhoverSensorMap(event) {
+    const gd = document.querySelector("#sensor-map .js-plotly-plot");
+    if (gd && gd._hoverdata && window.Plotly && window.Plotly.Fx) {
+        window.Plotly.Fx.unhover(gd, event);
+    }
+}
+
+document.addEventListener("mouseout", function(event) {
+    const map = document.getElementById("sensor-map");
+    if (map && map.contains(event.target) && !map.contains(event.relatedTarget)) {
+        unhoverSensorMap(event);
+    }
+});
+
+for (const eventName of ["wheel", "mousedown"]) {
+    document.addEventListener(eventName, function(event) {
+        const map = document.getElementById("sensor-map");
+        if (map && map.contains(event.target)) {
+            unhoverSensorMap(event);
+        }
+    }, {passive: true});
+}
+
+window.addEventListener("scroll", unhoverSensorMap, {passive: true});
